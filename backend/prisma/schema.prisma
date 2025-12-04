@@ -1,0 +1,121 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  PROFESSOR
+  ALUNO
+}
+
+enum VideoProvider {
+  YOUTUBE
+  VIMEO
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  ownedCourses Course[] @relation("CourseOwner")
+  enrollments  Enrollment[]
+}
+
+model Course {
+  id              String    @id @default(uuid())
+  title           String
+  description     String
+  targetAudience  String
+  price           Decimal   @db.Decimal(10,2)
+  workloadHours   Int
+  ownerId         String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  owner           User      @relation("CourseOwner", fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  modules         Module[]
+  enrollments     Enrollment[]
+
+  @@index([ownerId])
+}
+
+model Module {
+  id        String   @id @default(uuid())
+  courseId  String
+  title     String
+  order     Int
+
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons   Lesson[]
+
+  @@index([courseId])
+}
+
+model Lesson {
+  id                 String        @id @default(uuid())
+  moduleId           String
+  title              String
+  videoProvider      VideoProvider
+  videoId            String
+  durationSeconds    Int
+  supportMaterialUrl String?
+
+  module             Module        @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@index([moduleId])
+}
+
+model Enrollment {
+  id         String   @id @default(uuid())
+  studentId  String
+  courseId   String
+  createdAt  DateTime @default(now())
+  completedAt DateTime?
+
+  student    User     @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  certificate Certificate?
+
+  @@unique([studentId, courseId])
+  @@index([studentId])
+  @@index([courseId])
+}
+
+model CertificateTemplate {
+  id         String   @id @default(uuid())
+  name       String
+  layoutJson String   @db.Text
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  certificates Certificate[]
+}
+
+model Certificate {
+  id            String              @id @default(uuid())
+  enrollmentId  String              @unique
+  templateId    String
+  hash          String              @unique
+  issuedAt      DateTime            @default(now())
+
+  enrollment    Enrollment          @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  template      CertificateTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+
+  @@index([hash])
+}
