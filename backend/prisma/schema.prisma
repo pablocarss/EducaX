@@ -32,6 +32,10 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  avatarBytes  Bytes?
+  cpf          String?  @unique
+  address      String?
+
   ownedCourses Course[] @relation("CourseOwner")
   enrollments  Enrollment[]
 }
@@ -43,6 +47,7 @@ model Course {
   targetAudience  String
   price           Decimal   @db.Decimal(10,2)
   workloadHours   Int
+  imageBytes      Bytes?
   ownerId         String
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
@@ -74,6 +79,7 @@ model Lesson {
   videoId            String
   durationSeconds    Int
   supportMaterialUrl String?
+  quiz               Quiz?
 
   module             Module        @relation(fields: [moduleId], references: [id], onDelete: Cascade)
 
@@ -118,4 +124,12 @@ model Certificate {
   template      CertificateTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
 
   @@index([hash])
+}
+model Quiz {
+  id        String @id @default(uuid())
+  lessonId  String @unique
+  dataJson  String @db.Text
+  passScore Int    @default(70)
+
+  lesson    Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 }
